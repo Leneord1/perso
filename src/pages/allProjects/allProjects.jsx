@@ -14,10 +14,10 @@ function AllProjects() {
     <main className="all-projects-container">
       <h1>Projects</h1>
       <p>
-        Highlights from public work on{' '}
+        Selected software projects from my résumé, portfolio, and hackathons. More repositories are on{' '}
         <a href={githubProfileUrl} className="link" target="_blank" rel="noopener noreferrer">
           GitHub
-        </a>{'. Open a section for the full lists.'}
+        </a>.
       </p>
       <div>
         <button

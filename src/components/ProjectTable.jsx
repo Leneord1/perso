@@ -5,7 +5,7 @@ const projectRowPropType = PropTypes.shape({
   name: PropTypes.string.isRequired,
   description: PropTypes.string.isRequired,
   stack: PropTypes.string.isRequired,
-  repoUrl: PropTypes.string.isRequired,
+  repoUrl: PropTypes.string,
   liveUrl: PropTypes.string,
 })
 
@@ -19,12 +19,15 @@ function ProjectTableRow({ row }) {
       <td>{row.stack}</td>
       <td>
         <span className="project-table__links">
-          <a href={row.repoUrl} className="link" target="_blank" rel="noopener noreferrer">
-            GitHub
-          </a>
+          {row.repoUrl && (
+            <a href={row.repoUrl} className="link" target="_blank" rel="noopener noreferrer">
+              GitHub
+            </a>
+          )}
+          {!row.repoUrl && !row.liveUrl && '—'}
           {row.liveUrl ? (
             <>
-              {' '}
+              {row.repoUrl && ' '}
               <a
                 href={row.liveUrl}
                 className="link project-table__live-link"
@@ -60,7 +63,7 @@ function ProjectTable({ rows }) {
       </thead>
       <tbody>
         {rows.map((row) => (
-          <ProjectTableRow key={row.repoUrl} row={row} />
+          <ProjectTableRow key={row.repoUrl ?? row.name} row={row} />
         ))}
       </tbody>
     </table>

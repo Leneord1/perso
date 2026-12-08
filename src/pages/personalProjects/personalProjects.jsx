@@ -8,7 +8,7 @@ function PersonalProjects() {
     <main className="page">
       <h1>Personal projects</h1>
       <p>
-        Hackathons, portfolio, and side builds from{' '}
+        My portfolio, UGAHacks 10 and 11 projects, and other side projects on{' '}
         <a href={githubProfileUrl} className="link" target="_blank" rel="noopener noreferrer">
           github.com/Leneord1
         </a>{'.'}

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router';
+import { georgiaWatchContract } from '../../data/resume.js';
 import '../../global.css';
 
 function Experience() {
@@ -15,6 +16,16 @@ function Experience() {
                 </Link>
                 .
             </p>
+
+            <section className="page-section" aria-labelledby="exp-contract">
+                <h2 id="exp-contract">{georgiaWatchContract.title}</h2>
+                <p>
+                    <strong>{georgiaWatchContract.employer}</strong> · {georgiaWatchContract.location} · {georgiaWatchContract.dates}
+                </p>
+                <ul>
+                    {georgiaWatchContract.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}
+                </ul>
+            </section>
 
             <section className="page-section" aria-labelledby="exp-capstone">
                 <h2 id="exp-capstone">Senior Capstone / Website Development Intern</h2>
@@ -44,7 +55,7 @@ function Experience() {
                 </p>
                 <p>
                     Supported business growth by assisting in project planning and implementation across
-                    decoration and event operations. Coordinated schedules, resources, and stakeholder
+                    decoration and event operations. Coordinated schedules, resources, budgets, and stakeholder
                     communication so client work stayed on track.
                 </p>
                 <p>
@@ -89,7 +100,7 @@ function Experience() {
                 <h2 id="exp-earlier">Earlier service &amp; retail roles</h2>
                 <p>
                     Before Tesla and Lexus, I worked express production at{' '}
-                    <strong>Carriage Nissan</strong> (December 2020 – February 2022), express technician
+                    <strong>Carriage Nissan</strong> (December 2020 – January 2022), express technician
                     shifts at <strong>Jiffy Lube</strong> (December 2019 – July 2020), parts and POS
                     support at <strong>AutoZone</strong> (Bloomington, IL), and courtesy clerk shifts at{' '}
                     <strong>Jewel-Osco</strong> (Bloomington, IL). Those years built habits around
