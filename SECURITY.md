@@ -1,21 +1,35 @@
 # Security Policy
 
-## Supported Versions
+## Supported code
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+Security fixes target the `main` branch of the portfolio, including the chat
+and résumé analysis APIs. The standalone React scaffold in `chatbot/` has its
+own dependency lockfile and is excluded from the portfolio's Vercel deployment.
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+Report suspected vulnerabilities privately by emailing the maintainer.
+Include the affected URL or file, the commit or version if known, the potential
+impact, and enough detail for the maintainer to verify the issue. Use redacted
+examples and keep credentials, personal data, and vulnerability details out of
+public issues. [Email the maintainer](mailto:sankalp.amaravadi33@gmail.com)
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+## Security checks
+
+Run both commands from the repository root to audit the two dependency lockfiles.
+
+```sh
+npm audit
+npm --prefix chatbot audit
+```
+
+The standalone scaffold moved from Create React App to Vite, removing the
+dependency paths flagged for `websocket-driver`, `cross-spawn`, `svgo`, and
+`serialize-javascript`. Both lockfiles returned zero known vulnerabilities in
+the post-change npm audit. GitHub's repository security alerts need separate
+verification.
+
+The portfolio APIs validate JSON inputs, enforce request limits, and use
+timeouts for calls to Groq. Keep `GROQ_API_KEY` in the server environment or
+the gitignored `.env.local` file. Vite exposes `VITE_*` variables to the
+browser bundle.

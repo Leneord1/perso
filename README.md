@@ -1,85 +1,64 @@
-# perso — Personal Website
+﻿# perso — Sankalp Amaravadi’s portfolio
 
-React + Vite portfolio site deployed on Vercel. Includes resume, projects, photography, an in-browser chess game, and a Groq-backed chatbot.
-
-Repository: Leneord1/perso \
-Updated: 2026-08-03
-
-## Stack
-
-- React 19 + Vite 8 + React Router 7
-- Vitest + Testing Library
-- Vercel (static site + `api/chat.js` serverless)
-- Groq (hosted LLM for chatbot)
+A React portfolio with a printable résumé, software projects, photography, browser games, and utilities. Vercel hosts the site and its two API routes. [Visit the portfolio](https://perso-alpha-one.vercel.app/)
 
 ## Pages
 
-| Route | Description |
+| Route | What you’ll find |
 | --- | --- |
-| `/` | Welcome / home |
-| `/story` | About / my story |
-| `/resume` | Resume (experience, education, etc.) |
-| `/skills` | Skills |
-| `/experience` | Job experience |
-| `/projects` | All projects |
-| `/projects/personal` | Personal projects |
-| `/projects/professional` | Professional projects |
-| `/projects/chess` | Play chess in the browser |
+| `/` | Home |
+| `/story`, `/experience`, `/skills` | Background, work experience, and technical skills |
+| `/resume` | Printable résumé with education, experience, projects, and awards |
+| `/projects` | Selected work, including Service Department Operations Software and Better Financial Futures |
+| `/projects/personal`, `/projects/professional` | Personal, hackathon, and professional projects |
+| `/projects/chess`, `/projects/2048` | Chess and 2048 |
 | `/photography` | Photography portfolio |
-| `/contact` | Contact + LinkedIn / GitHub |
+| `/utilities`, `/calendar`, `/calculator` | Utilities hub, calendar, and calculator |
+| `/resume-parser` | Résumé analysis and optional job description matching |
+| `/contact`, `/help` | Contact information and site help |
 
-Site-wide floating chatbot is available on every page.
+The portfolio chatbot is available across the site. The résumé parser accepts pasted text or PDF, DOCX, TXT, and Markdown files.
+
+## Local development
+
+Use Node.js 24 and npm. The frontend uses React 19, Vite 8, and React Router 8. Tests use Vitest and Testing Library.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [localhost:5173](http://localhost:5173). Vite serves `/api/chat` and `/api/resume` locally.
+
+Copy `.env.example` to `.env.local` if you want to enable Groq. The chatbot requires a Groq key. Résumé analysis works without one and uses keyword matching for job descriptions. When Groq is configured and a job description is provided, the API sends excerpts from the résumé and job description to Groq for semantic scoring. [Environment template](.env.example) · [Groq API keys](https://console.groq.com/keys)
+
+| Variable | Purpose |
+| --- | --- |
+| `GROQ_API_KEY` | Server-only key for chat and optional semantic matching |
+| `GROQ_MODEL` | Optional model override. Defaults to `openai/gpt-oss-20b`. |
+| `VITE_CHAT_API_URL` | Optional public endpoint override. Defaults to `/api/chat`. |
+| `VITE_RESUME_API_URL` | Optional public endpoint override. Defaults to `/api/resume`. |
+
+Keep secrets in `.env.local` or the Vercel server environment. Vite exposes `VITE_*` values to browser code.
 
 ## Scripts
 
-```bash
-npm install
-npm run dev          # Vite + local /api/chat → Groq
-npm run build        # production build
-npm run preview      # preview build
-npm run lint         # ESLint
-npm test             # Vitest (watch)
-npm run test:run     # Vitest (CI / once)
-```
+| Command | Purpose |
+| --- | --- |
+| `npm run build` | Generate the production frontend in `dist/`. |
+| `npm run preview` | Preview the production build locally. |
+| `npm run lint` | Run ESLint. |
+| `npm test` | Run Vitest in watch mode. |
+| `npm run test:run` | Run the portfolio tests once. |
 
-## Local setup
+## Deployment and CI
 
-1. `npm install`
-2. Copy `.env.example` → `.env.local` (optional)
-3. To run the chatbot locally, create a key at [console.groq.com/keys](https://console.groq.com/keys) and set `GROQ_API_KEY` in `.env.local`
-4. `npm run dev` → http://localhost:5173
+Vercel serves the Vite build and runs `api/chat.js` and `api/resume.js` as serverless functions. Configure the server-side Groq variables for Production and Preview as needed, then redeploy after environment changes. The deployment configuration also applies security headers and caching for built assets. [Vercel configuration](vercel.json)
 
-Dev chat traffic: browser → Vite `/api/chat` middleware → Groq.
+GitHub Actions runs CodeQL and SonarQube. SonarQube uses the repository secrets `SONAR_TOKEN` and `SONAR_HOST_URL`. [CodeQL workflow](.github/workflows/codeql.yml) · [SonarQube workflow](.github/workflows/sonarqube.yml)
 
-## Production chatbot (Groq)
+The standalone React scaffold in `chatbot/` has its own lockfile and is excluded from the Vercel deployment. The site chatbot lives in the main application. [Scaffold README](chatbot/README.md)
 
-1. This repository's Vercel project already has `GROQ_API_KEY` configured in the project environment (server-only).
-2. Optionally set `GROQ_MODEL` in Vercel (default `openai/gpt-oss-20b`) or in `.env.local` for local testing.
-3. Apply to Production and Preview and redeploy if you change Vercel environment variables.
+## Contributing and security
 
-`api/chat.js` proxies chat to Groq. No local machine or tunnel required for production.
-
-## Env vars
-
-See `.env.example`.
-
-| Variable | Where | Purpose |
-| --- | --- | --- |
-| `GROQ_API_KEY` | Vercel (configured for this project; server-only) + `.env.local` (optional for local dev) | Groq API key (server-only) |
-| `GROQ_MODEL` | Vercel + `.env.local` (optional) | Model id (default `openai/gpt-oss-20b`) |
-| `VITE_CHAT_API_URL` | local (optional) | Override chat endpoint |
-
-Never commit `.env.local` or real secrets.
-
-## CI
-
-- **CodeQL** — `.github/workflows/codeql.yml`
-- **SonarQube** — `.github/workflows/sonarqube.yml` (secrets `SONAR_TOKEN`, `SONAR_HOST_URL`; optional inputs on manual run)
-
-## Deploy
-
-Configured for Vercel (`vercel.json`: Vite framework, `api/chat.js` max duration 60s, long-cache for hashed assets).
-
-## Contributing
-
-Contributions welcome — open an issue or a pull request with proposed changes.
+Open an issue or pull request for general changes. Follow the security policy to report vulnerabilities privately and audit both dependency lockfiles. [Security policy](SECURITY.md)
