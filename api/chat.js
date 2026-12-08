@@ -2,21 +2,22 @@
  * Vercel serverless proxy → Groq chat completions.
  * Env: GROQ_API_KEY (required), GROQ_MODEL (optional)
  */
+import {
+  applyApiHeaders,
+  CHAT_BODY_LIMIT,
+  exceedsBodyLimit,
+  HttpStatus,
+  parseJsonBody,
+  requireJsonContentType,
+  requireMethod,
+  sendError,
+  sendOk,
+} from './lib/httpErrors.js'
+
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
 const DEFAULT_MODEL = 'openai/gpt-oss-20b'
 const MAX_MESSAGES = 40
 const MAX_CONTENT_CHARS = 4000
-
-function parseBody(req) {
-  try {
-    if (typeof req.body === 'string') {
-      return JSON.parse(req.body || '{}')
-    }
-    return req.body && typeof req.body === 'object' ? req.body : {}
-  } catch {
-    return null
-  }
-}
 
 function sanitizeMessages(messages) {
   if (!Array.isArray(messages) || messages.length === 0) return null
@@ -36,39 +37,43 @@ function sanitizeMessages(messages) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('X-Content-Type-Options', 'nosniff')
-  res.setHeader('Cache-Control', 'no-store')
-
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST')
-    return res.status(405).json({ error: 'Method not allowed' })
+  applyApiHeaders(res)
+  if (!requireMethod(req, res, 'POST')) return
+  if (exceedsBodyLimit(req, CHAT_BODY_LIMIT)) {
+    return sendError(res, HttpStatus.PAYLOAD_TOO_LARGE, 'Request body is too large')
   }
+  if (!requireJsonContentType(req, res)) return
 
   const apiKey = (process.env.GROQ_API_KEY || '').trim()
   if (!apiKey) {
-    return res.status(503).json({
-      error:
-        'GROQ_API_KEY is not set. Add it in Vercel project env (Production + Preview), or in .env.local for local dev.',
-    })
+    return sendError(
+      res,
+      HttpStatus.SERVICE_UNAVAILABLE,
+      'Chat service is unavailable',
+    )
   }
 
-  const body = parseBody(req)
+  const body = parseJsonBody(req)
   if (!body) {
-    return res.status(400).json({ error: 'Invalid JSON body' })
+    return sendError(res, HttpStatus.BAD_REQUEST, 'Invalid JSON body')
   }
 
   const model = (process.env.GROQ_MODEL || DEFAULT_MODEL).trim()
   const messages = sanitizeMessages(body.messages)
   if (!messages) {
-    return res.status(400).json({
-      error: `messages must be a non-empty array (max ${MAX_MESSAGES}) of {role, content} with content ≤ ${MAX_CONTENT_CHARS} chars`,
-    })
+    return sendError(
+      res,
+      HttpStatus.BAD_REQUEST,
+      `messages must be a non-empty array (max ${MAX_MESSAGES}) of {role, content} with content ≤ ${MAX_CONTENT_CHARS} chars`,
+    )
   }
 
-  let upstream
+  let content
   try {
-    upstream = await fetch(GROQ_URL, {
+    const upstream = await fetch(GROQ_URL, {
       method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(15_000),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
@@ -77,35 +82,23 @@ export default async function handler(req, res) {
         model,
         messages,
         stream: false,
+        max_completion_tokens: 2048,
       }),
     })
-  } catch (err) {
-    return res.status(502).json({
-      error: `Could not reach Groq: ${err instanceof Error ? err.message : 'network error'}`,
-    })
-  }
-
-  const text = await upstream.text()
-  let data
-  try {
-    data = JSON.parse(text)
+    if (!upstream.ok) {
+      await upstream.body?.cancel()
+      return sendError(res, HttpStatus.BAD_GATEWAY, 'Chat service request failed')
+    }
+    const data = await upstream.json()
+    content = data?.choices?.[0]?.message?.content
+    if (typeof content !== 'string') {
+      return sendError(res, HttpStatus.BAD_GATEWAY, 'Invalid chat service response')
+    }
   } catch {
-    res.status(upstream.status)
-    res.setHeader('Content-Type', 'application/json; charset=utf-8')
-    return res.send(JSON.stringify({ error: text.slice(0, 300) || 'Invalid upstream response' }))
+    return sendError(res, HttpStatus.BAD_GATEWAY, 'Chat service request failed')
   }
-
-  if (!upstream.ok) {
-    const detail =
-      data?.error?.message ||
-      (typeof data?.error === 'string' ? data.error : null) ||
-      text.slice(0, 300)
-    return res.status(upstream.status).json({ error: detail })
-  }
-
-  const content = data?.choices?.[0]?.message?.content ?? ''
   // Keep Ollama-shaped payload so existing clients keep working
-  return res.status(200).json({
+  return sendOk(res, {
     message: {
       role: 'assistant',
       content,

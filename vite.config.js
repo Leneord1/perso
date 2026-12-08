@@ -1,7 +1,19 @@
+import { Buffer } from 'node:buffer'
 import path from 'node:path'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import {
+  applyApiHeaders,
+  CHAT_BODY_LIMIT,
+  exceedsBodyLimit,
+  HttpStatus,
+  requireJsonContentType,
+  requireMethod,
+  RESUME_BODY_LIMIT,
+  sendError,
+} from './api/lib/httpErrors.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const nextNavigationShim = path.resolve(__dirname, 'src/shims/next-navigation.js')
@@ -46,26 +58,36 @@ function vercelApiPlugin() {
   async function mount(middlewares) {
     middlewares.use(async (req, res, next) => {
       const url = req.url?.split('?')[0]
-      const modulePath = routes[url]
-      if (!modulePath) {
+      if (!Object.hasOwn(routes, url)) {
         next()
         return
       }
+      withVercelHelpers(res)
+      applyApiHeaders(res)
+      if (!requireMethod(req, res)) return
+      const limit = url === '/api/chat' ? CHAT_BODY_LIMIT : RESUME_BODY_LIMIT
       try {
-        const { default: handler } = await import(modulePath)
+        if (exceedsBodyLimit(req, limit)) {
+          res.setHeader('Connection', 'close')
+          return sendError(res, HttpStatus.PAYLOAD_TOO_LARGE, 'Request body is too large')
+        }
+        if (!requireJsonContentType(req, res)) return
         const chunks = []
-        for await (const chunk of req) chunks.push(chunk)
+        let size = 0
+        for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+          size += chunk.length
+          if (size > limit) {
+            res.setHeader('Connection', 'close')
+            return sendError(res, HttpStatus.PAYLOAD_TOO_LARGE, 'Request body is too large')
+          }
+          chunks.push(chunk)
+        }
         req.body = Buffer.concat(chunks).toString('utf8')
-        await handler(req, withVercelHelpers(res))
-      } catch (err) {
+        const { default: handler } = await import(routes[url])
+        await handler(req, res)
+      } catch {
         if (res.headersSent) return
-        res.statusCode = 500
-        res.setHeader('Content-Type', 'application/json')
-        res.end(
-          JSON.stringify({
-            error: err instanceof Error ? err.message : 'api proxy error',
-          }),
-        )
+        return sendError(res, HttpStatus.INTERNAL_SERVER_ERROR, 'Request failed')
       }
     })
   }

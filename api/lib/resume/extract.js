@@ -3,6 +3,9 @@
  */
 
 import path from 'node:path'
+import { HttpError, HttpStatus } from '../httpErrors.js'
+
+export const MAX_TEXT_CHARS = 200_000
 
 /**
  * @typedef {{ text: string, format: string, warnings: string[] }} ExtractedDoc
@@ -16,16 +19,26 @@ import path from 'node:path'
  */
 export async function extractFromBuffer(buffer, filename) {
   const suffix = path.extname(filename || '').toLowerCase()
+  let document
   if (suffix === '.txt' || suffix === '.md' || suffix === '') {
-    return extractTextBuffer(buffer, suffix === '.md' ? 'md' : 'txt')
+    document = extractTextBuffer(buffer, suffix === '.md' ? 'md' : 'txt')
+  } else if (suffix === '.pdf') {
+    document = await extractPdf(buffer)
+  } else if (suffix === '.docx') {
+    document = await extractDocx(buffer)
+  } else {
+    throw new HttpError(
+      HttpStatus.BAD_REQUEST,
+      `Unsupported format '${suffix}'. Use .pdf, .docx, .txt, or .md`,
+    )
   }
-  if (suffix === '.pdf') {
-    return extractPdf(buffer)
+  if (document.text.length > MAX_TEXT_CHARS) {
+    throw new HttpError(
+      HttpStatus.BAD_REQUEST,
+      `Extracted text exceeds ${MAX_TEXT_CHARS} characters`,
+    )
   }
-  if (suffix === '.docx') {
-    return extractDocx(buffer)
-  }
-  throw new Error(`Unsupported format '${suffix}'. Use .pdf, .docx, .txt, or .md`)
+  return document
 }
 
 /**
@@ -64,17 +77,15 @@ function extractTextBuffer(buffer, format) {
 /** Extract PDF text via pdf-parse v2. */
 async function extractPdf(buffer) {
   const warnings = []
-  let text = ''
+  let text
   let parser
   try {
     const { PDFParse } = await import('pdf-parse')
-    parser = new PDFParse({ data: buffer })
+    parser = new PDFParse({ data: buffer, isEvalSupported: false })
     const result = await parser.getText()
     text = (result?.text || '').trim()
-  } catch (err) {
-    warnings.push(
-      `PDF parse failed: ${err instanceof Error ? err.message : 'unknown error'}`,
-    )
+  } catch {
+    warnings.push('PDF parse failed')
     return { text: '', format: 'pdf', warnings }
   } finally {
     if (parser) {
@@ -96,21 +107,17 @@ async function extractDocx(buffer) {
   const warnings = []
   try {
     const mammoth = await import('mammoth')
-    const result = await mammoth.extractRawText({ buffer })
+    const result = await mammoth.extractRawText({ buffer }, { externalFileAccess: false })
     const text = (result?.value || '').trim()
     if (result?.messages?.length) {
-      for (const msg of result.messages) {
-        if (msg?.message) warnings.push(String(msg.message))
-      }
+      warnings.push('DOCX parser encountered unsupported content')
     }
     if (!text) {
       warnings.push('DOCX contains little or no extractable text')
     }
     return { text, format: 'docx', warnings }
-  } catch (err) {
-    warnings.push(
-      `DOCX parse failed: ${err instanceof Error ? err.message : 'unknown error'}`,
-    )
+  } catch {
+    warnings.push('DOCX parse failed')
     return { text: '', format: 'docx', warnings }
   }
 }

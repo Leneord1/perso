@@ -1,7 +1,8 @@
+import { Buffer } from 'node:buffer'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { parseResume, parseJd } from '../../api/lib/resume/parser.js'
 import { scoreAts } from '../../api/lib/resume/atsScorer.js'
 import { keywordOverlap, scoreJdMatch } from '../../api/lib/resume/jdMatch.js'
@@ -151,8 +152,8 @@ describe('scoreJdMatch', () => {
       'fetch',
       vi.fn(async () => ({
         ok: true,
-        text: async () =>
-          JSON.stringify({
+        json: async () =>
+          ({
             choices: [
               {
                 message: {

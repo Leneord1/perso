@@ -4,30 +4,34 @@
  */
 
 import { analyze } from './lib/resume/analyze.js'
+import { MAX_TEXT_CHARS } from './lib/resume/extract.js'
+import {
+  applyApiHeaders,
+  exceedsBodyLimit,
+  HttpError,
+  HttpStatus,
+  parseJsonBody,
+  requireJsonContentType,
+  requireMethod,
+  RESUME_BODY_LIMIT,
+  sendError,
+  sendHttpError,
+  sendOk,
+} from './lib/httpErrors.js'
 
-const MAX_TEXT_CHARS = 200_000
 const MAX_FILE_BYTES = 2 * 1024 * 1024
+const MAX_BASE64_CHARS = Math.ceil(MAX_FILE_BYTES / 3) * 4
 
-function parseBody(req) {
-  try {
-    if (typeof req.body === 'string') {
-      return JSON.parse(req.body || '{}')
-    }
-    return req.body && typeof req.body === 'object' ? req.body : {}
-  } catch {
-    return null
-  }
-}
-
-/** Decode base64 payload; return null if invalid or too large. */
+/** Decode standard base64 after validating size and canonical form. */
 function decodeBase64(value, label) {
-  if (typeof value !== 'string' || !value.trim()) {
+  if (typeof value !== 'string' || !value.length) {
     return { error: `${label} must be a non-empty base64 string` }
   }
-  let buf
-  try {
-    buf = Buffer.from(value, 'base64')
-  } catch {
+  if (value.length > MAX_BASE64_CHARS) {
+    return { error: `${label} exceeds ${MAX_FILE_BYTES} byte limit` }
+  }
+  const buf = Buffer.from(value, 'base64')
+  if (buf.toString('base64') !== value) {
     return { error: `Invalid base64 for ${label}` }
   }
   if (!buf.length) return { error: `${label} decoded to empty buffer` }
@@ -58,17 +62,21 @@ function resolveFileInput(body, {
     return { ok: true, fields: { [textField]: text } }
   }
 
-  if (body[base64Key] && body[filenameKey]) {
+  if (body[base64Key] !== undefined || body[filenameKey] !== undefined) {
     const decoded = decodeBase64(body[base64Key], base64Key)
     if (decoded.error) return { ok: false, error: decoded.error }
-    if (typeof body[filenameKey] !== 'string' || !body[filenameKey].trim()) {
-      return { ok: false, error: `${filenameKey} is required with ${base64Key}` }
+    const filename = body[filenameKey]
+    if (typeof filename !== 'string' || !filename.trim() || filename.length > 255 ||
+        // Filenames are displayed in reports. Reject path separators and control characters.
+        // eslint-disable-next-line no-control-regex
+        /[\\/\u0000-\u001f\u007f]/u.test(filename)) {
+      return { ok: false, error: `${filenameKey} must be a valid filename of up to 255 characters` }
     }
     return {
       ok: true,
       fields: {
         [bufferField]: decoded.buffer,
-        [filenameField]: body[filenameKey].trim(),
+        [filenameField]: filename.trim(),
       },
     }
   }
@@ -83,17 +91,16 @@ function resolveFileInput(body, {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('X-Content-Type-Options', 'nosniff')
-  res.setHeader('Cache-Control', 'no-store')
-
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST')
-    return res.status(405).json({ error: 'Method not allowed' })
+  applyApiHeaders(res)
+  if (!requireMethod(req, res, 'POST')) return
+  if (exceedsBodyLimit(req, RESUME_BODY_LIMIT)) {
+    return sendError(res, HttpStatus.PAYLOAD_TOO_LARGE, 'Request body is too large')
   }
+  if (!requireJsonContentType(req, res)) return
 
-  const body = parseBody(req)
+  const body = parseJsonBody(req)
   if (!body) {
-    return res.status(400).json({ error: 'Invalid JSON body' })
+    return sendError(res, HttpStatus.BAD_REQUEST, 'Invalid JSON body')
   }
 
   const resume = resolveFileInput(body, {
@@ -105,7 +112,7 @@ export default async function handler(req, res) {
     filenameField: 'resumeFilename',
     required: true,
   })
-  if (!resume.ok) return res.status(400).json({ error: resume.error })
+  if (!resume.ok) return sendError(res, HttpStatus.BAD_REQUEST, resume.error)
 
   const jd = resolveFileInput(body, {
     textKey: 'jdText',
@@ -116,7 +123,7 @@ export default async function handler(req, res) {
     filenameField: 'jdFilename',
     required: false,
   })
-  if (!jd.ok) return res.status(400).json({ error: jd.error })
+  if (!jd.ok) return sendError(res, HttpStatus.BAD_REQUEST, jd.error)
 
   try {
     const report = await analyze({
@@ -125,10 +132,9 @@ export default async function handler(req, res) {
       groqApiKey: process.env.GROQ_API_KEY,
       groqModel: process.env.GROQ_MODEL,
     })
-    return res.status(200).json(report)
+    return sendOk(res, report)
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Resume analysis failed'
-    const status = /unsupported format/i.test(message) ? 400 : 500
-    return res.status(status).json({ error: message })
+    if (err instanceof HttpError) return sendHttpError(res, err)
+    return sendError(res, HttpStatus.INTERNAL_SERVER_ERROR, 'Resume analysis failed')
   }
 }

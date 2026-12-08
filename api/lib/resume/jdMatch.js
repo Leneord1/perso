@@ -75,6 +75,8 @@ semantic_similarity is 0-1. weak_jd_lines: up to 5 JD requirement lines poorly c
 
   const upstream = await fetch(GROQ_URL, {
     method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(15_000),
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${opts.apiKey}`,
@@ -89,23 +91,17 @@ semantic_similarity is 0-1. weak_jd_lines: up to 5 JD requirement lines poorly c
         },
       ],
       stream: false,
+      max_completion_tokens: 2048,
       temperature: 0.1,
     }),
   })
 
-  const text = await upstream.text()
   if (!upstream.ok) {
-    throw new Error(
-      `Groq error ${upstream.status}: ${text.slice(0, 200) || 'request failed'}`,
-    )
+    await upstream.body?.cancel()
+    throw new Error('Groq request failed')
   }
 
-  let data
-  try {
-    data = JSON.parse(text)
-  } catch {
-    throw new Error('Invalid Groq response')
-  }
+  const data = await upstream.json()
 
   const content = data?.choices?.[0]?.message?.content ?? ''
   const jsonMatch = content.match(/\{[\s\S]*\}/)

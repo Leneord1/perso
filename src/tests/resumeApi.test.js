@@ -1,4 +1,6 @@
+import { Buffer } from 'node:buffer'
 import { readFileSync } from 'node:fs'
+import process from 'node:process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
@@ -7,6 +9,7 @@ import handler from '../../api/resume.js'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const resumeTxt = readFileSync(join(__dirname, 'fixtures/resume.txt'), 'utf8')
 const jdTxt = readFileSync(join(__dirname, 'fixtures/jd.txt'), 'utf8')
+const jsonHeaders = { 'content-type': 'application/json' }
 
 /** Minimal Vercel-style req/res doubles. */
 function mockRes() {
@@ -54,21 +57,21 @@ describe('api/resume handler', () => {
 
   it('rejects invalid JSON body', async () => {
     const res = mockRes()
-    await handler({ method: 'POST', body: '{' }, res)
+    await handler({ method: 'POST', headers: jsonHeaders, body: '{' }, res)
     expect(res.statusCode).toBe(400)
     expect(res.body.error).toMatch(/invalid json/i)
   })
 
   it('requires resume text or file', async () => {
     const res = mockRes()
-    await handler({ method: 'POST', body: {} }, res)
+    await handler({ method: 'POST', headers: jsonHeaders, body: {} }, res)
     expect(res.statusCode).toBe(400)
     expect(res.body.error).toMatch(/resumeText|resumeBase64/i)
   })
 
   it('analyzes pasted resume text', async () => {
     const res = mockRes()
-    await handler({ method: 'POST', body: { resumeText: resumeTxt } }, res)
+    await handler({ method: 'POST', headers: jsonHeaders, body: { resumeText: resumeTxt } }, res)
     expect(res.statusCode).toBe(200)
     expect(res.body.ats.score).toBeGreaterThanOrEqual(85)
     expect(res.body.jd_match).toBeNull()
@@ -78,7 +81,7 @@ describe('api/resume handler', () => {
   it('analyzes resume with optional JD text', async () => {
     const res = mockRes()
     await handler(
-      { method: 'POST', body: { resumeText: resumeTxt, jdText: jdTxt } },
+      { method: 'POST', headers: jsonHeaders, body: { resumeText: resumeTxt, jdText: jdTxt } },
       res,
     )
     expect(res.statusCode).toBe(200)
@@ -91,6 +94,7 @@ describe('api/resume handler', () => {
     await handler(
       {
         method: 'POST',
+        headers: jsonHeaders,
         body: {
           resumeBase64: Buffer.from(resumeTxt, 'utf8').toString('base64'),
           resumeFilename: 'resume.txt',
@@ -103,11 +107,37 @@ describe('api/resume handler', () => {
     expect(res.body.ats.score).toBeGreaterThanOrEqual(85)
   })
 
+  it('rejects malformed base64 rather than silently discarding invalid characters', async () => {
+    const res = mockRes()
+    await handler({
+      method: 'POST',
+      headers: jsonHeaders,
+      body: { resumeBase64: 'aGVsbG8=!', resumeFilename: 'resume.txt' },
+    }, res)
+    expect(res.statusCode).toBe(400)
+    expect(res.body.error).toMatch(/invalid base64/i)
+  })
+
+  it('rejects uploads whose extracted text exceeds the analysis limit', async () => {
+    const res = mockRes()
+    await handler({
+      method: 'POST',
+      headers: jsonHeaders,
+      body: {
+        resumeBase64: Buffer.alloc(200_001, 'a').toString('base64'),
+        resumeFilename: 'resume.txt',
+      },
+    }, res)
+    expect(res.statusCode).toBe(400)
+    expect(res.body.error).toMatch(/extracted text exceeds/i)
+  })
+
   it('rejects unsupported uploaded format', async () => {
     const res = mockRes()
     await handler(
       {
         method: 'POST',
+        headers: jsonHeaders,
         body: {
           resumeBase64: Buffer.from('not-a-real-file').toString('base64'),
           resumeFilename: 'resume.xlsx',

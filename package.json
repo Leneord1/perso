@@ -21,7 +21,7 @@
     "prop-types": "^15.8.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router": "^8.3.0"
+    "react-router": "^8.5.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -38,5 +38,14 @@
     "jsdom": "^29.1.1",
     "vite": "^8.0.1",
     "vitest": "^5.0.5"
+  },
+  "overrides": {
+    "eslint": {
+      "cross-spawn": "^7.1.1",
+      "minimatch": "^11.0.11"
+    },
+    "@eslint/config-array": {
+      "minimatch": "^11.0.11"
+    }
   }
 }
