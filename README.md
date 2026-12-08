@@ -2,7 +2,7 @@
 
 React + Vite portfolio site deployed on Vercel. Includes resume, projects, photography, an in-browser chess game, and a Groq-backed chatbot.
 
-Repository: Leneord1/perso
+Repository: Leneord1/perso \
 Updated: 2026-08-03
 
 ## Stack

@@ -1,4 +1,4 @@
-# Keep Vercel uploads small — unused CRA scaffold + local junk
+# Keep Vercel uploads small — standalone React scaffold + local junk
 chatbot
 node_modules
 dist
