@@ -51,12 +51,34 @@ function withVercelHelpers(res) {
 /** Mount /api/chat and /api/resume during Vite server / preview. */
 function vercelApiPlugin() {
   const routes = {
-    '/api/chat': './api/chat.js',
-    '/api/resume': './api/resume.js',
+    '/api/chat': () => import('./api/chat.js'),
+    '/api/resume': () => import('./api/resume.js'),
   }
 
-  async function mount(middlewares) {
-    middlewares.use(async (req, res, next) => {
+  async function handleApiRequest(req, res, url) {
+    const limit = url === '/api/chat' ? CHAT_BODY_LIMIT : RESUME_BODY_LIMIT
+    if (exceedsBodyLimit(req, limit)) {
+      res.setHeader('Connection', 'close')
+      return sendError(res, HttpStatus.PAYLOAD_TOO_LARGE, 'Request body is too large')
+    }
+    if (!requireJsonContentType(req, res)) return
+    const chunks = []
+    let size = 0
+    for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+      size += chunk.length
+      if (size > limit) {
+        res.setHeader('Connection', 'close')
+        return sendError(res, HttpStatus.PAYLOAD_TOO_LARGE, 'Request body is too large')
+      }
+      chunks.push(chunk)
+    }
+    req.body = Buffer.concat(chunks).toString('utf8')
+    const { default: handler } = await routes[url]()
+    await handler(req, res)
+  }
+
+  function mount(middlewares) {
+    middlewares.use((req, res, next) => {
       const url = req.url?.split('?')[0]
       if (!Object.hasOwn(routes, url)) {
         next()
@@ -65,30 +87,9 @@ function vercelApiPlugin() {
       withVercelHelpers(res)
       applyApiHeaders(res)
       if (!requireMethod(req, res)) return
-      const limit = url === '/api/chat' ? CHAT_BODY_LIMIT : RESUME_BODY_LIMIT
-      try {
-        if (exceedsBodyLimit(req, limit)) {
-          res.setHeader('Connection', 'close')
-          return sendError(res, HttpStatus.PAYLOAD_TOO_LARGE, 'Request body is too large')
-        }
-        if (!requireJsonContentType(req, res)) return
-        const chunks = []
-        let size = 0
-        for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-          size += chunk.length
-          if (size > limit) {
-            res.setHeader('Connection', 'close')
-            return sendError(res, HttpStatus.PAYLOAD_TOO_LARGE, 'Request body is too large')
-          }
-          chunks.push(chunk)
-        }
-        req.body = Buffer.concat(chunks).toString('utf8')
-        const { default: handler } = await import(routes[url])
-        await handler(req, res)
-      } catch {
-        if (res.headersSent) return
-        return sendError(res, HttpStatus.INTERNAL_SERVER_ERROR, 'Request failed')
-      }
+      handleApiRequest(req, res, url).catch(() => {
+        if (!res.headersSent) sendError(res, HttpStatus.INTERNAL_SERVER_ERROR, 'Request failed')
+      })
     })
   }
 

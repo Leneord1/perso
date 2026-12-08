@@ -110,7 +110,7 @@ function ResumeParser() {
         semantic JD match uses the site Groq model when configured.
       </p>
 
-      <form className="page-section resume-parser__form" onSubmit={onSubmit}>
+      <form className="page-section resume-parser__form" onSubmit={(event) => { void onSubmit(event) }}>
         <h2>Resume</h2>
         <label className="resume-parser__label" htmlFor="resume-file">
           Upload (.pdf, .docx, .txt, .md)

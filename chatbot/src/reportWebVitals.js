@@ -6,6 +6,8 @@ const reportWebVitals = onPerfEntry => {
       getFCP(onPerfEntry);
       getLCP(onPerfEntry);
       getTTFB(onPerfEntry);
+    }).catch(() => {
+      // Optional performance reporting can be skipped if it fails to load.
     });
   }
 };

@@ -23,14 +23,14 @@ function AllProjects() {
         <button
           type="button"
           className="button-primary"
-          onClick={() => navigate('/projects/personal')}
+          onClick={() => { void navigate('/projects/personal') }}
         >
           Personal projects
         </button>
         <button
           type="button"
           className="button-primary"
-          onClick={() => navigate('/projects/professional')}
+          onClick={() => { void navigate('/projects/professional') }}
         >
           Professional projects
         </button>

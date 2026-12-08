@@ -183,7 +183,8 @@ function Chessboard({ mode }) {
     const currentFen = game.fen();
 
     getChessBotMove(currentFen, legalMoves).then((move) => {
-      if (cancelled || gameRef.current.fen() !== currentFen) {
+      if (cancelled) return;
+      if (gameRef.current.fen() !== currentFen) {
         botBusyRef.current = false;
         return;
       }
@@ -206,10 +207,15 @@ function Chessboard({ mode }) {
         setBotStatus('Bot move failed');
       }
       botBusyRef.current = false;
+    }).catch(() => {
+      if (cancelled) return;
+      botBusyRef.current = false;
+      if (gameRef.current.fen() === currentFen) setBotStatus('Bot move failed');
     });
 
     return () => {
       cancelled = true;
+      botBusyRef.current = false;
     };
   }, [fen, vsBot, turn, pendingPromotion, view]);
 

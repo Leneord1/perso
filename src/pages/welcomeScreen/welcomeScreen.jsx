@@ -21,35 +21,35 @@ function WelcomeScreen() {
                     <button
                         type="button"
                         className="button-primary"
-                        onClick={() => navigate('/projects')}
+                        onClick={() => { void navigate('/projects') }}
                     >
                         View projects
                     </button>
                     <button
                         type="button"
                         className="button-primary"
-                        onClick={() => navigate('/contact')}
+                        onClick={() => { void navigate('/contact') }}
                     >
                         Contact
                     </button>
                     <button
                         type="button"
                         className="button-primary"
-                        onClick={() => navigate('/story')}
+                        onClick={() => { void navigate('/story') }}
                     >
                         My story
                     </button>
                     <button
                         type="button"
                         className="button-primary"
-                        onClick={() => navigate('/projects/chess')}
+                        onClick={() => { void navigate('/projects/chess') }}
                     >
                         Chess
                     </button>
                     <button
                         type="button"
                         className="button-primary"
-                        onClick={() => navigate('/projects/2048')}
+                        onClick={() => { void navigate('/projects/2048') }}
                     >
                         2048
                     </button>

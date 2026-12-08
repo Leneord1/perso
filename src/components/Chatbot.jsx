@@ -82,7 +82,7 @@ export default function Chatbot() {
   const onKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      handleSend()
+      void handleSend()
     }
   }
 
@@ -122,7 +122,7 @@ export default function Chatbot() {
                           type="button"
                           className="button-outline"
                           onClick={() => {
-                            navigate(a.to)
+                            void navigate(a.to)
                             setOpen(false)
                           }}
                         >
@@ -168,7 +168,7 @@ export default function Chatbot() {
           <button
             type="button"
             className="button-primary pw-chat__send"
-            onClick={handleSend}
+            onClick={() => { void handleSend() }}
             disabled={pending || !input.trim()}
           >
             Send

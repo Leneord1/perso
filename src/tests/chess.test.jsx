@@ -2,8 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ChessPage from '../pages/chess/chess'
+import { getChessBotMove } from '../pages/chess/chessBot.js'
 
-vi.mock('./chessBot.js', () => ({
+vi.mock('../pages/chess/chessBot.js', () => ({
   getChessBotMove: vi.fn(async () => null),
 }))
 
@@ -41,6 +42,20 @@ describe('ChessPage', () => {
     await user.click(screen.getByRole('button', { name: /vs bot/i }))
     expect(screen.getByRole('button', { name: /vs bot/i })).toHaveClass('chess-mode__btn--active')
     expect(screen.getByText(/you play white/i)).toBeInTheDocument()
+  })
+
+  it('reports a rejected bot move and allows the player to start a new game', async () => {
+    getChessBotMove.mockRejectedValueOnce(new Error('Bot unavailable'))
+    const user = userEvent.setup()
+    render(<ChessPage />)
+    await user.click(screen.getByRole('button', { name: /vs bot/i }))
+    await user.click(square('e2'))
+    await user.click(square('e4'))
+
+    expect(await screen.findByText('Bot move failed')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /new game/i }))
+    expect(screen.getByText(/no moves yet/i)).toBeInTheDocument()
+    expect(screen.queryByText('Bot move failed')).not.toBeInTheDocument()
   })
 
   it('plays a pawn move and records it in history', async () => {
