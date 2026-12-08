@@ -75,6 +75,23 @@ dialog.pw-chat__panel:not([open]) {
   display: none !important;
 }
 
+@media screen and (prefers-reduced-motion: no-preference) {
+  dialog.pw-chat__panel[open] {
+    --pw-enter-offset: 6px;
+    animation: pw-enter var(--pw-motion-panel) var(--pw-motion-ease);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-chat__toggle {
+    transition: none;
+  }
+
+  .pw-chat .pw-chat__toggle {
+    transform: none;
+  }
+}
+
 .pw-chat__header {
   display: flex;
   align-items: center;

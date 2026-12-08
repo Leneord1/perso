@@ -31,7 +31,7 @@ export default function App() {
       <SpeedInsights route={pathname} />
       <Analytics route={pathname} path={pathname} />
       <Navbar />
-      <div className="app-main">
+      <div className="app-main" key={pathname}>
         <Routes>
           <Route path="/" element={<WelcomeScreen />} />
           <Route path="/contact" element={<Contact />} />

@@ -59,7 +59,11 @@ function Navbar() {
     const calendarRef = useRef(null);
     const calcRef = useRef(null);
 
-    const toggleMenu = () => setShow(!show);
+    const toggleMenu = () => {
+        setShow((isOpen) => !isOpen);
+        setOpenDropdown(null);
+        setToolOpen(null);
+    };
 
     const handleDropdownToggle = (navKey) => {
         setOpenDropdown(openDropdown === navKey ? null : navKey);
@@ -74,6 +78,7 @@ function Navbar() {
 
     /** Toggle calendar or calculator panel; closes the other. */
     const toggleTool = (tool) => {
+        setShow(false);
         setOpenDropdown(null);
         setToolOpen((open) => (open === tool ? null : tool));
     };
@@ -118,10 +123,9 @@ function Navbar() {
                         aria-controls="primary-navigation"
                         aria-label={show ? 'Close menu' : 'Open menu'}
                     >
-                        <span className={show ? 'open' : ''} />
-                        <span className={show ? 'open' : ''} />
-                        <span className={show ? 'open' : ''} />
-                        <span className={show ? 'open' : ''} />
+                        <span />
+                        <span />
+                        <span />
                     </button>
 
                     <ul
@@ -132,11 +136,14 @@ function Navbar() {
                         <li
                             key={item.to}
                             className={`nav-item${openDropdown === item.to ? ' open' : ''}`}
-                            onMouseEnter={() => {
+                            onPointerEnter={(event) => {
+                                if (show || event.pointerType !== 'mouse') return;
                                 setOpenDropdown(item.to);
                                 setToolOpen(null);
                             }}
-                            onMouseLeave={() => setOpenDropdown(null)}
+                            onPointerLeave={(event) => {
+                                if (!show && event.pointerType === 'mouse') setOpenDropdown(null);
+                            }}
                         >
                             <button
                                 type="button"
@@ -145,9 +152,7 @@ function Navbar() {
                                 aria-expanded={openDropdown === item.to}
                             >
                                 {item.label}
-                                <span className="dropdown-arrow" aria-hidden>
-                                    ▾
-                                </span>
+                                <span className="dropdown-arrow" aria-hidden="true" />
                             </button>
                             <ul className={`dropdown-menu${openDropdown === item.to ? ' visible' : ''}`}>
                                 {item.dropdown.map((sub) =>
@@ -183,19 +188,12 @@ function Navbar() {
                     >
                         <button
                             type="button"
-                            className="nav-tools-btn"
+                            className="button-primary nav-tools-btn"
                             onClick={() => toggleTool('calendar')}
                             aria-expanded={toolOpen === 'calendar'}
                             aria-controls="nav-calendar-dropdown"
-                            aria-label="Calendar"
                         >
-                            <img
-                                src="/calendar-icon.png"
-                                alt=""
-                                className="nav-tools-icon"
-                                width={32}
-                                height={32}
-                            />
+                            Calendar
                         </button>
                         {toolOpen === 'calendar' ? (
                             <div
@@ -221,19 +219,12 @@ function Navbar() {
                     >
                         <button
                             type="button"
-                            className="nav-tools-btn"
+                            className="button-primary nav-tools-btn"
                             onClick={() => toggleTool('calculator')}
                             aria-expanded={toolOpen === 'calculator'}
                             aria-controls="nav-calculator-dropdown"
-                            aria-label="Calculator"
                         >
-                            <img
-                                src="/calculator-icon.png"
-                                alt=""
-                                className="nav-tools-icon"
-                                width={32}
-                                height={32}
-                            />
+                            Calculator
                         </button>
                         {toolOpen === 'calculator' ? (
                             <div

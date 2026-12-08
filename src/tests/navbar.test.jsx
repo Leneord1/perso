@@ -30,12 +30,28 @@ describe('Navbar', () => {
     expect(screen.getByRole('link', { name: /experience/i })).toHaveAttribute('href', '/experience')
   })
 
-  it('renders separate calendar and calculator icon buttons on the right', () => {
+  it('opens a section on the first click in the compact menu', async () => {
+    const user = userEvent.setup()
+    renderNavbar()
+    const menuToggle = screen.getByLabelText('Open menu')
+    await user.click(menuToggle)
+    const about = screen.getByRole('button', { name: /^about$/i })
+    await user.click(about)
+    expect(about).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: /my story/i })).toHaveAttribute('href', '/story')
+    expect(menuToggle).toHaveAttribute('aria-label', 'Close menu')
+    await user.click(menuToggle)
+    expect(about).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('uses the shared primary button style for both labeled tools', () => {
     renderNavbar()
     const calendar = screen.getByRole('button', { name: /^calendar$/i })
     const calculator = screen.getByRole('button', { name: /^calculator$/i })
-    expect(calendar.querySelector('img')).toHaveAttribute('src', '/calendar-icon.png')
-    expect(calculator.querySelector('img')).toHaveAttribute('src', '/calculator-icon.png')
+    expect(calendar).toHaveClass('button-primary')
+    expect(calculator).toHaveClass('button-primary')
+    expect(calendar).toHaveTextContent('Calendar')
+    expect(calculator).toHaveTextContent('Calculator')
   })
 
   it('opens calendar dropdown pad from the icon button', async () => {

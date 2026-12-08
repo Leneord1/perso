@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import App from '../App'
 
@@ -20,6 +21,18 @@ describe('App', () => {
   it('renders the contact page at /contact', () => {
     renderApp('/contact')
     expect(screen.getByRole('heading', { level: 1, name: /^contact$/i })).toBeInTheDocument()
+  })
+
+  it('restarts the page entrance on navigation while keeping the navbar mounted', async () => {
+    const user = userEvent.setup()
+    renderApp('/contact')
+    const nav = screen.getByRole('navigation', { name: /main navigation/i })
+    const oldPage = screen.getByRole('heading', { level: 1, name: /^contact$/i }).closest('.app-main')
+
+    await user.click(screen.getByRole('link', { name: /sankalp amaravadi/i }))
+
+    expect(screen.getByRole('heading', { level: 1, name: /^welcome$/i }).closest('.app-main')).not.toBe(oldPage)
+    expect(screen.getByRole('navigation', { name: /main navigation/i })).toBe(nav)
   })
 
   it('renders the projects hub at /projects', () => {
